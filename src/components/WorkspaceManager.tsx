@@ -8,6 +8,7 @@ type Product = {
   name: string;
   sku: string | null;
   price_paise: number;
+  stock_quantity: number;
   description: string | null;
 };
 
@@ -26,7 +27,6 @@ type Order = {
 };
 
 type Tab = 'products' | 'customers' | 'orders';
-
 export default function WorkspaceManager() {
   const [tab, setTab] = useState<Tab>('products');
   const [products, setProducts] = useState<Product[]>([]);
@@ -35,6 +35,7 @@ export default function WorkspaceManager() {
 
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
+  const [stock, setStock] = useState('0');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
 
@@ -45,6 +46,7 @@ export default function WorkspaceManager() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [editName, setEditName] = useState('');
   const [editPrice, setEditPrice] = useState('');
+  const [editStock, setEditStock] = useState('0');
   const [editDescription, setEditDescription] = useState('');
   const [editSku, setEditSku] = useState('');
 
@@ -218,7 +220,8 @@ export default function WorkspaceManager() {
             e.preventDefault();
             if (await send('/api/products', {
               name,
-              price_paise: Math.round(Number(price) * 100)
+              price_paise: Math.round(Number(price) * 100),
+            stock_quantity: Number(stock)
             })) {
               setName('');
               setPrice('');
@@ -238,6 +241,14 @@ export default function WorkspaceManager() {
                 onChange={e => setPrice(e.target.value)}
                 placeholder="299.00" />
             </div>
+<div className="field">
+  <label>Stock quantity</label>
+  <input required type="number" min="0" step="1"
+    value={stock}
+    onChange={e => setStock(e.target.value)}
+    placeholder="10" />
+</div>
+
 
             <button className="btn" disabled={busy}>Add product</button>
           </form>
