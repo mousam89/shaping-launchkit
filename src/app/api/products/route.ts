@@ -1,4 +1,124 @@
 import { createClient } from '@/lib/supabase/server';
 import { jsonError } from '@/lib/utils';
-export async function GET(){const db=await createClient();if(!db)return jsonError('Supabase is not configured.',503);const {data:{user}}=await db.auth.getUser();if(!user)return jsonError('Unauthorized',401);const {data:profile}=await db.from('profiles').select('business_id').eq('id',user.id).single();if(!profile?.business_id)return jsonError('Workspace not found',403);const {data,error}=await db.from('products').select('*').eq('business_id',profile.business_id).order('created_at',{ascending:false});if(error)return jsonError(error.message,500);return Response.json({data});}
-export async function POST(request:Request){const db=await createClient();if(!db)return jsonError('Supabase is not configured.',503);const {data:{user}}=await db.auth.getUser();if(!user)return jsonError('Unauthorized',401);const {data:profile}=await db.from('profiles').select('business_id').eq('id',user.id).single();if(!profile?.business_id)return jsonError('Workspace not found',403);const body=await request.json().catch(()=>null);if(!body||typeof body.name!=='string'||!body.name.trim())return jsonError('Product name is required.');const price=Number(body.price_paise??0);if(!Number.isSafeInteger(price)||price<0)return jsonError('price_paise must be a non-negative integer.');const {data,error}=await db.from('products').insert({business_id:profile.business_id,name:body.name.trim(),description:typeof body.description==='string'?body.description:null,price_paise:price,sku:typeof body.sku==='string'?body.sku:null}).select().single();if(error)return jsonError(error.message,400);return Response.json({data}, {status:201});}
+
+async function getWorkspace() {
+  const db = await createClient();
+  if (!db) return { error: jsonError('Supabase is not configured.', 503) };
+
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return { error: jsonError('Unauthorized', 401) };
+
+  const { data: profile } = await db
+    .from('profiles')
+    .select('business_id')
+    .eq('id', user.id)
+    .single();
+
+  if (!profile?.business_id) {
+    return { error: jsonError('Workspace not found', 403) };
+  }
+
+  return { db, businessId: profile.business_id };
+}
+
+export async function GET() {
+  const workspace = await getWorkspace();
+  if ('error' in workspace) return workspace.error;
+
+  const { data, error } = await workspace.db
+    .from('products')
+    .select('*')
+    .eq('business_id', workspace.businessId)
+    .order('created_at', { ascending: false });
+
+  if (error) return jsonError(error.message, 500);
+  return Response.json({ data });
+}
+
+export async function POST(request: Request) {
+  const workspace = await getWorkspace();
+  if ('error' in workspace) return workspace.error;
+
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.name !== 'string' || !body.name.trim()) {
+    return jsonError('Product name is required.');
+  }
+
+  const price = Number(body.price_paise ?? 0);
+  if (!Number.isSafeInteger(price) || price < 0) {
+    return jsonError('price_paise must be a non-negative integer.');
+  }
+
+  const { data, error } = await workspace.db
+    .from('products')
+    .insert({
+      business_id: workspace.businessId,
+      name: body.name.trim(),
+      description: typeof body.description === 'string' ? body.description : null,
+      price_paise: price,
+      sku: typeof body.sku === 'string' ? body.sku : null
+    })
+    .select()
+    .single();
+
+  if (error) return jsonError(error.message, 400);
+  return Response.json({ data }, { status: 201 });
+}
+
+export async function PUT(request: Request) {
+  const workspace = await getWorkspace();
+  if ('error' in workspace) return workspace.error;
+
+  const body = await request.json().catch(() => null);
+
+  if (!body || typeof body.id !== 'string' ||
+      typeof body.name !== 'string' || !body.name.trim()) {
+    return jsonError('Product ID and name are required.');
+  }
+
+  const price = Number(body.price_paise);
+  if (!Number.isSafeInteger(price) || price < 0) {
+    return jsonError('A valid non-negative price is required.');
+  }
+
+  const { data, error } = await workspace.db
+    .from('products')
+    .update({
+      name: body.name.trim(),
+      price_paise: price,
+      description: typeof body.description === 'string' ? body.description : null,
+      sku: typeof body.sku === 'string' ? body.sku : null
+    })
+    .eq('id', body.id)
+    .eq('business_id', workspace.businessId)
+    .select()
+    .maybeSingle();
+
+  if (error) return jsonError(error.message, 400);
+  if (!data) return jsonError('Product not found.', 404);
+
+  return Response.json({ data });
+}
+
+export async function DELETE(request: Request) {
+  const workspace = await getWorkspace();
+  if ('error' in workspace) return workspace.error;
+
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.id !== 'string') {
+    return jsonError('Product ID is required.');
+  }
+
+  const { data, error } = await workspace.db
+    .from('products')
+    .delete()
+    .eq('id', body.id)
+    .eq('business_id', workspace.businessId)
+    .select('id')
+    .maybeSingle();
+
+  if (error) return jsonError(error.message, 400);
+  if (!data) return jsonError('Product not found.', 404);
+
+  return Response.json({ success: true });
+}

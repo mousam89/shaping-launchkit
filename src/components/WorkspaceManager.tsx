@@ -1,16 +1,478 @@
 'use client';
+
 import { useEffect, useState } from 'react';
 import { inrFromPaise } from '@/lib/utils';
-type Product={id:string;name:string;sku:string|null;price_paise:number;description:string|null};
-type Customer={id:string;name:string;email:string|null;phone:string|null};
-type Order={id:string;status:string;total_paise:number;created_at:string};
-type Tab='products'|'customers'|'orders';
-export default function WorkspaceManager(){const [tab,setTab]=useState<Tab>('products');const [products,setProducts]=useState<Product[]>([]);const [customers,setCustomers]=useState<Customer[]>([]);const [orders,setOrders]=useState<Order[]>([]);const [name,setName]=useState('');const [price,setPrice]=useState('');const [email,setEmail]=useState('');const [phone,setPhone]=useState('');const [productId,setProductId]=useState('');const [quantity,setQuantity]=useState('1');const [customerId,setCustomerId]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
- async function load(){const [p,c,o]=await Promise.all([fetch('/api/products'),fetch('/api/customers'),fetch('/api/orders')]);const [pd,cd,od]=await Promise.all([p.json(),c.json(),o.json()]);if(p.ok)setProducts(pd.data??[]);if(c.ok)setCustomers(cd.data??[]);if(o.ok)setOrders(od.data??[]);}
- useEffect(()=>{load().catch(()=>setMessage('Could not load workspace data.'));},[]);
- async function send(path:string,body:unknown){setBusy(true);setMessage('');try{const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await res.json();if(!res.ok)throw new Error(data.error??'Request failed');setMessage('Saved successfully.');await load();return true;}catch(e){setMessage(e instanceof Error?e.message:'Request failed.');return false;}finally{setBusy(false)}}
- return <section className="section" style={{paddingTop:24}}><div className="row" style={{flexWrap:'wrap',marginBottom:16}}><div><div className="eyebrow">BUSINESS OPERATIONS</div><h2 style={{fontSize:25}}>Manage your workspace</h2></div><div className="actions" style={{margin:0}}>{(['products','customers','orders'] as Tab[]).map(t=><button key={t} className={`btn ${tab===t?'':'secondary'}`} onClick={()=>setTab(t)} style={{textTransform:'capitalize'}}>{t}</button>)}</div></div>
- {tab==='products'&&<div className="card"><h3>Add a product</h3><form onSubmit={async e=>{e.preventDefault();if(await send('/api/products',{name,price_paise:Math.round(Number(price)*100)})){setName('');setPrice('');}}}><div className="field"><label>Product name</label><input required value={name} onChange={e=>setName(e.target.value)} placeholder="Example: Handmade candle"/></div><div className="field"><label>Price (₹)</label><input required type="number" min="0" step="0.01" value={price} onChange={e=>setPrice(e.target.value)} placeholder="299.00"/></div><button className="btn" disabled={busy}>Add product</button></form><div className="tablewrap" style={{marginTop:20}}><table><thead><tr><th>PRODUCT</th><th>PRICE</th></tr></thead><tbody>{products.map(p=><tr key={p.id}><td>{p.name}</td><td>{inrFromPaise(p.price_paise)}</td></tr>)}</tbody></table>{products.length===0&&<div className="empty">No products yet.</div>}</div></div>}
- {tab==='customers'&&<div className="card"><h3>Add a customer</h3><form onSubmit={async e=>{e.preventDefault();if(await send('/api/customers',{name,email:email||null,phone:phone||null})){setName('');setEmail('');setPhone('');}}}><div className="field"><label>Customer name</label><input required value={name} onChange={e=>setName(e.target.value)} placeholder="Customer name"/></div><div className="field"><label>Email (optional)</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="customer@example.com"/></div><div className="field"><label>Phone (optional)</label><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Phone number"/></div><button className="btn" disabled={busy}>Add customer</button></form><div className="tablewrap" style={{marginTop:20}}><table><thead><tr><th>NAME</th><th>EMAIL</th><th>PHONE</th></tr></thead><tbody>{customers.map(c=><tr key={c.id}><td>{c.name}</td><td>{c.email??'—'}</td><td>{c.phone??'—'}</td></tr>)}</tbody></table>{customers.length===0&&<div className="empty">No customers yet.</div>}</div></div>}
- {tab==='orders'&&<div className="card"><h3>Create an order</h3><form onSubmit={async e=>{e.preventDefault();if(!productId)return setMessage('Add a product before creating an order.');if(await send('/api/orders',{customer_id:customerId||null,items:[{product_id:productId,quantity:Number(quantity)}]})){setProductId('');setCustomerId('');setQuantity('1');}}}><div className="field"><label>Product</label><select required value={productId} onChange={e=>setProductId(e.target.value)}><option value="">Choose product</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} · {inrFromPaise(p.price_paise)}</option>)}</select></div><div className="field"><label>Customer (optional)</label><select value={customerId} onChange={e=>setCustomerId(e.target.value)}><option value="">Walk-in / no customer linked</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><div className="field"><label>Quantity</label><input type="number" min="1" max="100000" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)}/></div><button className="btn" disabled={busy}>Create order</button></form><div className="tablewrap" style={{marginTop:20}}><table><thead><tr><th>ORDER</th><th>STATUS</th><th>TOTAL</th><th>DATE</th></tr></thead><tbody>{orders.map(o=><tr key={o.id}><td>{o.id.slice(0,8)}</td><td>{o.status}</td><td>{inrFromPaise(o.total_paise)}</td><td>{new Date(o.created_at).toLocaleDateString('en-IN')}</td></tr>)}</tbody></table>{orders.length===0&&<div className="empty">No orders yet.</div>}</div></div>}
- {message&&<div className="notice" role="status">{message}</div>}<p className="muted" style={{fontSize:11}}>Current scope: create and list only. Editing, deletion, stock movements and advanced order workflows are not included.</p></section>}
+
+type Product = {
+  id: string;
+  name: string;
+  sku: string | null;
+  price_paise: number;
+  description: string | null;
+};
+
+type Customer = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+};
+
+type Order = {
+  id: string;
+  status: string;
+  total_paise: number;
+  created_at: string;
+};
+
+type Tab = 'products' | 'customers' | 'orders';
+
+export default function WorkspaceManager() {
+  const [tab, setTab] = useState<Tab>('products');
+  const [products, setProducts] = useState<Product[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+
+  const [productId, setProductId] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [customerId, setCustomerId] = useState('');
+
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editPrice, setEditPrice] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editSku, setEditSku] = useState('');
+
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const [p, c, o] = await Promise.all([
+      fetch('/api/products'),
+      fetch('/api/customers'),
+      fetch('/api/orders')
+    ]);
+
+    const [pd, cd, od] = await Promise.all([
+      p.json(), c.json(), o.json()
+    ]);
+
+    if (p.ok) setProducts(pd.data ?? []);
+    if (c.ok) setCustomers(cd.data ?? []);
+    if (o.ok) setOrders(od.data ?? []);
+  }
+
+  useEffect(() => {
+    load().catch(() => setMessage('Could not load workspace data.'));
+  }, []);
+
+  useEffect(() => {
+    const syncTab = () => {
+      const section = window.location.hash.replace('#', '');
+      if (
+        section === 'products' ||
+        section === 'customers' ||
+        section === 'orders'
+      ) {
+        setTab(section);
+      }
+    };
+
+    syncTab();
+    window.addEventListener('hashchange', syncTab);
+    return () => window.removeEventListener('hashchange', syncTab);
+  }, []);
+
+  async function send(path: string, body: unknown) {
+    setBusy(true);
+    setMessage('');
+
+    try {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? 'Request failed');
+
+      setMessage('Saved successfully.');
+      await load();
+      return true;
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Request failed.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startEditing(p: Product) {
+    setEditingProduct(p);
+    setEditName(p.name);
+    setEditPrice((p.price_paise / 100).toFixed(2));
+    setEditDescription(p.description ?? '');
+    setEditSku(p.sku ?? '');
+    setMessage('');
+  }
+
+  async function saveProduct() {
+    if (!editingProduct) return;
+
+    const amount = Number(editPrice);
+    if (!editName.trim() || !Number.isFinite(amount) || amount < 0) {
+      setMessage('Enter a valid product name and price.');
+      return;
+    }
+
+    setBusy(true);
+    setMessage('');
+
+    try {
+      const res = await fetch('/api/products', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editingProduct.id,
+          name: editName,
+          price_paise: Math.round(amount * 100),
+          description: editDescription,
+          sku: editSku || null
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? 'Update failed');
+
+      setEditingProduct(null);
+      setMessage('Product updated successfully.');
+      await load();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Update failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteProduct(p: Product) {
+    if (!window.confirm(`Delete "${p.name}"? This cannot be undone.`)) {
+      return;
+    }
+
+    setBusy(true);
+    setMessage('');
+
+    try {
+      const res = await fetch('/api/products', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: p.id })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? 'Delete failed');
+
+      setMessage('Product deleted successfully.');
+      if (editingProduct?.id === p.id) setEditingProduct(null);
+      await load();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Delete failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="section" style={{ paddingTop: 24 }}>
+      <div className="row" style={{ flexWrap: 'wrap', marginBottom: 16 }}>
+        <div>
+          <div className="eyebrow">BUSINESS OPERATIONS</div>
+          <h2 style={{ fontSize: 25 }}>Manage your workspace</h2>
+        </div>
+
+        <div className="actions" style={{ margin: 0 }}>
+          {(['products', 'customers', 'orders'] as Tab[]).map(t => (
+            <button
+              key={t}
+              className={`btn ${tab === t ? '' : 'secondary'}`}
+              onClick={() => setTab(t)}
+              style={{ textTransform: 'capitalize' }}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tab === 'products' && (
+        <div className="card">
+          <h3>Add a product</h3>
+
+          <form onSubmit={async e => {
+            e.preventDefault();
+            if (await send('/api/products', {
+              name,
+              price_paise: Math.round(Number(price) * 100)
+            })) {
+              setName('');
+              setPrice('');
+            }
+          }}>
+            <div className="field">
+              <label>Product name</label>
+              <input required value={name}
+                onChange={e => setName(e.target.value)}
+                placeholder="Example: Handmade candle" />
+            </div>
+
+            <div className="field">
+              <label>Price (₹)</label>
+              <input required type="number" min="0" step="0.01"
+                value={price}
+                onChange={e => setPrice(e.target.value)}
+                placeholder="299.00" />
+            </div>
+
+            <button className="btn" disabled={busy}>Add product</button>
+          </form>
+
+          {editingProduct && (
+            <div className="card" style={{ marginTop: 20 }}>
+              <h3>Edit product</h3>
+
+              <div className="field">
+                <label>Product name</label>
+                <input value={editName}
+                  onChange={e => setEditName(e.target.value)} />
+              </div>
+
+              <div className="field">
+                <label>Price (₹)</label>
+                <input type="number" min="0" step="0.01"
+                  value={editPrice}
+                  onChange={e => setEditPrice(e.target.value)} />
+              </div>
+
+              <div className="field">
+                <label>Description</label>
+                <textarea value={editDescription}
+                  onChange={e => setEditDescription(e.target.value)} />
+              </div>
+
+              <div className="field">
+                <label>SKU</label>
+                <input value={editSku}
+                  onChange={e => setEditSku(e.target.value)} />
+              </div>
+
+              <div className="actions">
+                <button type="button" className="btn"
+                  disabled={busy} onClick={saveProduct}>
+                  Save changes
+                </button>
+
+                <button type="button" className="btn secondary"
+                  disabled={busy}
+                  onClick={() => setEditingProduct(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="tablewrap" style={{ marginTop: 20 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>PRODUCT</th>
+                  <th>PRICE</th>
+                  <th>ACTIONS</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {products.map(p => (
+                  <tr key={p.id}>
+                    <td>{p.name}</td>
+                    <td>{inrFromPaise(p.price_paise)}</td>
+                    <td>
+                      <div className="actions">
+                        <button className="btn secondary"
+                          disabled={busy}
+                          onClick={() => startEditing(p)}>
+                          Edit
+                        </button>
+
+                        <button className="btn secondary"
+                          disabled={busy}
+                          onClick={() => deleteProduct(p)}>
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {products.length === 0 && (
+              <div className="empty">No products yet.</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'customers' && (
+        <div className="card">
+          <h3>Add a customer</h3>
+
+          <form onSubmit={async e => {
+            e.preventDefault();
+            if (await send('/api/customers', {
+              name, email: email || null, phone: phone || null
+            })) {
+              setName('');
+              setEmail('');
+              setPhone('');
+            }
+          }}>
+            <div className="field">
+              <label>Customer name</label>
+              <input required value={name}
+                onChange={e => setName(e.target.value)}
+                placeholder="Customer name" />
+            </div>
+
+            <div className="field">
+              <label>Email (optional)</label>
+              <input type="email" value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="customer@example.com" />
+            </div>
+
+            <div className="field">
+              <label>Phone (optional)</label>
+              <input value={phone}
+                onChange={e => setPhone(e.target.value)}
+                placeholder="Phone number" />
+            </div>
+
+            <button className="btn" disabled={busy}>Add customer</button>
+          </form>
+
+          <div className="tablewrap" style={{ marginTop: 20 }}>
+            <table>
+              <thead>
+                <tr><th>NAME</th><th>EMAIL</th><th>PHONE</th></tr>
+              </thead>
+              <tbody>
+                {customers.map(c => (
+                  <tr key={c.id}>
+                    <td>{c.name}</td>
+                    <td>{c.email ?? '—'}</td>
+                    <td>{c.phone ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {customers.length === 0 && (
+              <div className="empty">No customers yet.</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'orders' && (
+        <div className="card">
+          <h3>Create an order</h3>
+
+          <form onSubmit={async e => {
+            e.preventDefault();
+            if (!productId) {
+              setMessage('Add a product before creating an order.');
+              return;
+            }
+
+            if (await send('/api/orders', {
+              customer_id: customerId || null,
+              items: [{ product_id: productId, quantity: Number(quantity) }]
+            })) {
+              setProductId('');
+              setCustomerId('');
+              setQuantity('1');
+            }
+          }}>
+            <div className="field">
+              <label>Product</label>
+              <select required value={productId}
+                onChange={e => setProductId(e.target.value)}>
+                <option value="">Choose product</option>
+                {products.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {inrFromPaise(p.price_paise)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label>Customer (optional)</label>
+              <select value={customerId}
+                onChange={e => setCustomerId(e.target.value)}>
+                <option value="">Walk-in / no customer linked</option>
+                {customers.map(c => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label>Quantity</label>
+              <input type="number" min="1" max="100000" step="1"
+                value={quantity}
+                onChange={e => setQuantity(e.target.value)} />
+            </div>
+
+            <button className="btn" disabled={busy}>Create order</button>
+          </form>
+
+          <div className="tablewrap" style={{ marginTop: 20 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>ORDER</th><th>STATUS</th><th>TOTAL</th><th>DATE</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map(o => (
+                  <tr key={o.id}>
+                    <td>{o.id.slice(0, 8)}</td>
+                    <td>{o.status}</td>
+                    <td>{inrFromPaise(o.total_paise)}</td>
+                    <td>{new Date(o.created_at).toLocaleDateString('en-IN')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {orders.length === 0 && (
+              <div className="empty">No orders yet.</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {message && <div className="notice" role="status">{message}</div>}
+
+      <p className="muted" style={{ fontSize: 11 }}>
+        Products: create, view, edit and delete. Customers and orders:
+        create and view only.
+      </p>
+    </section>
+  );
+}
