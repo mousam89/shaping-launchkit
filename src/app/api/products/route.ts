@@ -1,3 +1,4 @@
+
 import { createClient } from '@/lib/supabase/server';
 import { jsonError } from '@/lib/utils';
 
@@ -19,6 +20,10 @@ async function getWorkspace() {
   }
 
   return { db, businessId: profile.business_id };
+}
+
+function validStock(value: unknown) {
+  return Number.isSafeInteger(value) && Number(value) >= 0;
 }
 
 export async function GET() {
@@ -45,8 +50,14 @@ export async function POST(request: Request) {
   }
 
   const price = Number(body.price_paise ?? 0);
+  const stock = body.stock_quantity ?? 0;
+
   if (!Number.isSafeInteger(price) || price < 0) {
-    return jsonError('price_paise must be a non-negative integer.');
+    return jsonError('Invalid product price.');
+  }
+
+  if (!validStock(stock)) {
+    return jsonError('Stock must be a non-negative whole number.');
   }
 
   const { data, error } = await workspace.db
@@ -56,7 +67,8 @@ export async function POST(request: Request) {
       name: body.name.trim(),
       description: typeof body.description === 'string' ? body.description : null,
       price_paise: price,
-      sku: typeof body.sku === 'string' ? body.sku : null
+      sku: typeof body.sku === 'string' ? body.sku : null,
+      stock_quantity: stock
     })
     .select()
     .single();
@@ -70,7 +82,6 @@ export async function PUT(request: Request) {
   if ('error' in workspace) return workspace.error;
 
   const body = await request.json().catch(() => null);
-
   if (!body || typeof body.id !== 'string' ||
       typeof body.name !== 'string' || !body.name.trim()) {
     return jsonError('Product ID and name are required.');
@@ -81,14 +92,23 @@ export async function PUT(request: Request) {
     return jsonError('A valid non-negative price is required.');
   }
 
+  const updates: Record<string, unknown> = {
+    name: body.name.trim(),
+    price_paise: price,
+    description: typeof body.description === 'string' ? body.description : null,
+    sku: typeof body.sku === 'string' ? body.sku : null
+  };
+
+  if (body.stock_quantity !== undefined) {
+    if (!validStock(body.stock_quantity)) {
+      return jsonError('Stock must be a non-negative whole number.');
+    }
+    updates.stock_quantity = body.stock_quantity;
+  }
+
   const { data, error } = await workspace.db
     .from('products')
-    .update({
-      name: body.name.trim(),
-      price_paise: price,
-      description: typeof body.description === 'string' ? body.description : null,
-      sku: typeof body.sku === 'string' ? body.sku : null
-    })
+    .update(updates)
     .eq('id', body.id)
     .eq('business_id', workspace.businessId)
     .select()
@@ -122,3 +142,4 @@ export async function DELETE(request: Request) {
 
   return Response.json({ success: true });
 }
+
