@@ -115,6 +115,16 @@ export default function WorkspaceManager() {
     }
   }
 
+  async function changeOrderStatus(
+    orderId: string,
+    action: 'confirm' | 'fulfil' | 'cancel'
+  ) {
+    await send('/api/orders/status', {
+      order_id: orderId,
+      action
+    });
+  }
+
   function startEditing(p: Product) {
     setEditingProduct(p);
     setEditName(p.name);
@@ -463,11 +473,31 @@ export default function WorkspaceManager() {
               <tbody>
                 {orders.map(o => (
                   <tr key={o.id}>
-                    <td>{o.id.slice(0, 8)}</td>
-                    <td>{o.status}</td>
-                    <td>{inrFromPaise(o.total_paise)}</td>
-                    <td>{new Date(o.created_at).toLocaleDateString('en-IN')}</td>
-                  </tr>
+  <td>{o.id.slice(0, 8)}</td>
+  <td>{o.status}</td>
+  <td>{inrFromPaise(o.total_paise)}</td>
+  <td>{new Date(o.created_at).toLocaleDateString('en-IN')}</td>
+  <td>
+    {o.status === 'pending' && (
+      <>
+        <button className="btn" disabled={busy}
+          onClick={() => changeOrderStatus(o.id, 'confirm')}>Confirm</button>
+        {' '}
+        <button className="btn" disabled={busy}
+          onClick={() => changeOrderStatus(o.id, 'cancel')}>Cancel</button>
+      </>
+    )}
+    {o.status === 'confirmed' && (
+      <>
+        <button className="btn" disabled={busy}
+          onClick={() => changeOrderStatus(o.id, 'fulfil')}>Fulfil</button>
+        {' '}
+        <button className="btn" disabled={busy}
+          onClick={() => changeOrderStatus(o.id, 'cancel')}>Cancel</button>
+      </>
+    )}
+  </td>
+</tr>
                 ))}
               </tbody>
             </table>
