@@ -129,6 +129,7 @@ export default function WorkspaceManager() {
     setEditingProduct(p);
     setEditName(p.name);
     setEditPrice((p.price_paise / 100).toFixed(2));
+    setEditStock(String(p.stock_quantity ?? 0));
     setEditDescription(p.description ?? '');
     setEditSku(p.sku ?? '');
     setMessage('');
@@ -154,6 +155,7 @@ export default function WorkspaceManager() {
           id: editingProduct.id,
           name: editName,
           price_paise: Math.round(amount * 100),
+          stock_quantity: Number(editStock),
           description: editDescription,
           sku: editSku || null
         })
@@ -282,7 +284,17 @@ export default function WorkspaceManager() {
 
               <div className="field">
                 <label>Description</label>
-                <textarea value={editDescription}
+                <div className="field">
+  <label>Stock quantity</label>
+  <input
+    type="number"
+    min="0"
+    step="1"
+    value={editStock}
+    onChange={e => setEditStock(e.target.value)}
+  />
+</div> 
+              <textarea value={editDescription}
                   onChange={e => setEditDescription(e.target.value)} />
               </div>
 
@@ -322,7 +334,8 @@ export default function WorkspaceManager() {
                   <tr key={p.id}>
                     <td>{p.name}</td>
                     <td>{inrFromPaise(p.price_paise)}</td>
-                    <td>
+                    <td>{p.stock_quantity ?? 0} units</td>
+                     <td>
                       <div className="actions">
                         <button className="btn secondary"
                           disabled={busy}
