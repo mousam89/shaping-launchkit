@@ -75,6 +75,16 @@ export async function POST(request: Request) {
 
     if (payment.status === 'paid') {
       if (payment.razorpay_payment_id === paymentEntity.id) {
+        const { error: logError } = await admin
+          .from('payments')
+          .update({ webhook_received_at: new Date().toISOString() })
+          .eq('id', payment.id);
+
+        if (logError) {
+          console.error('Webhook delivery recording failed:', logError);
+          return jsonError('Webhook recording failed.', 500);
+        }
+
         return Response.json({ received: true, already_processed: true });
       }
 
@@ -94,6 +104,16 @@ export async function POST(request: Request) {
     if (confirmationError || !confirmation?.success) {
       console.error('Webhook order confirmation failed:', confirmationError);
       return jsonError('Order confirmation failed.', 500);
+    }
+
+    const { error: logError } = await admin
+      .from('payments')
+      .update({ webhook_received_at: new Date().toISOString() })
+      .eq('id', payment.id);
+
+    if (logError) {
+      console.error('Webhook delivery recording failed:', logError);
+      return jsonError('Webhook recording failed.', 500);
     }
 
     return Response.json({ received: true, success: true });
