@@ -3,6 +3,28 @@
 import { useEffect, useState } from 'react';
 import { inrFromPaise } from '@/lib/utils';
 
+
+type RazorpayResponse = {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+};
+
+type RazorpayOptions = {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  order_id: string;
+  handler: (response: RazorpayResponse) => void | Promise<void>;
+  modal?: { ondismiss?: () => void };
+};
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => { open: () => void };
+  }
+}
 type Product = {
   id: string;
   name: string;
@@ -89,7 +111,89 @@ export default function WorkspaceManager() {
     window.addEventListener('hashchange', syncTab);
     return () => window.removeEventListener('hashchange', syncTab);
   }, []);
+async function startRazorpayCheckout(orderId: string) {
+  setBusy(true);
+  setMessage('Preparing secure payment...');
 
+  try {
+    const scriptLoaded = await new Promise<boolean>((resolve) => {
+      if (window.Razorpay) {
+        resolve(true);
+        return;
+      }
+
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
+    if (!scriptLoaded || !window.Razorpay) {
+      throw new Error('Could not load Razorpay Checkout.');
+    }
+
+    const response = await fetch('/api/payments/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order_id: orderId }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error ?? 'Could not prepare payment.');
+    }
+
+    const checkout = new window.Razorpay({
+      key: data.key_id,
+      amount: data.amount,
+      currency: data.currency,
+      name: 'SHAPING',
+      order_id: data.razorpay_order_id,
+      handler: async (payment) => {
+        setBusy(true);
+        setMessage('Verifying payment...');
+
+        try {
+          const verifyResponse = await fetch('/api/payments/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payment),
+          });
+
+          const result = await verifyResponse.json();
+
+          if (!verifyResponse.ok) {
+            throw new Error(result.error ?? 'Payment verification failed.');
+          }
+
+          setMessage('Payment successful. Order confirmed.');
+          await load();
+        } catch (error) {
+          setMessage(
+            error instanceof Error ? error.message : 'Payment verification failed.'
+          );
+        } finally {
+          setBusy(false);
+        }
+      },
+      modal: {
+        ondismiss: () => {
+          setBusy(false);
+          setMessage('Payment window closed. Order remains pending.');
+        },
+      },
+    });
+
+    checkout.open();
+  } catch (error) {
+    setMessage(
+      error instanceof Error ? error.message : 'Could not start payment.'
+    );
+    setBusy(false);
+  }
+}
   async function send(path: string, body: unknown) {
     setBusy(true);
     setMessage('');
@@ -106,7 +210,7 @@ export default function WorkspaceManager() {
 
       setMessage('Saved successfully.');
       await load();
-      return true;
+      return data;
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Request failed.');
       return false;
@@ -433,15 +537,17 @@ export default function WorkspaceManager() {
               return;
             }
 
-            if (await send('/api/orders', {
-              customer_id: customerId || null,
-              items: [{ product_id: productId, quantity: Number(quantity) }]
-            })) {
-              setProductId('');
-              setCustomerId('');
-              setQuantity('1');
-            }
-          }}>
+const result = await send('/api/orders', {
+  customer_id: customerId || null,
+  items: [{ product_id: productId, quantity: Number(quantity) }]
+});
+
+if (result && result.data?.id) {
+  setProductId('');
+  setCustomerId('');
+  setQuantity('1');
+  await startRazorpayCheckout(result.data.id);
+}          }}>
             <div className="field">
               <label>Product</label>
               <select required value={productId}
