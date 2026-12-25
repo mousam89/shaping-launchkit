@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { jsonError } from '@/lib/utils';
-import razorpay from '@/lib/payments/razorpay';
+import { getRazorpay } from '@/lib/payments/razorpay';
 import crypto from 'crypto';
 
 export async function POST(request: Request) {
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
       return jsonError('Payment signature verification failed.', 400);
     }
 
-    const capturedPayment = await razorpay.payments.fetch(
+    const capturedPayment = await getRazorpay().payments.fetch(
       razorpay_payment_id
     );
 

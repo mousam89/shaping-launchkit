@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { jsonError } from '@/lib/utils';
-import razorpay from '@/lib/payments/razorpay';
+import { getRazorpay } from '@/lib/payments/razorpay';
 
 export async function POST(request: Request) {
   try {
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       });
     }
 
-    const paymentOrder = await razorpay.orders.create({
+    const paymentOrder = await getRazorpay().orders.create({
       amount,
       currency: 'INR',
       receipt: order.id,
