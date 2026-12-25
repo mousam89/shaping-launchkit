@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { inrFromPaise } from '@/lib/utils';
 
 
@@ -49,8 +50,9 @@ type Order = {
 };
 
 type Tab = 'products' | 'customers' | 'orders';
-export default function WorkspaceManager() {
-  const [tab, setTab] = useState<Tab>('products');
+export default function WorkspaceManager({ initialTab = 'products' }: { initialTab?: Tab }) {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -95,22 +97,6 @@ export default function WorkspaceManager() {
     load().catch(() => setMessage('Could not load workspace data.'));
   }, []);
 
-  useEffect(() => {
-    const syncTab = () => {
-      const section = window.location.hash.replace('#', '');
-      if (
-        section === 'products' ||
-        section === 'customers' ||
-        section === 'orders'
-      ) {
-        setTab(section);
-      }
-    };
-
-    syncTab();
-    window.addEventListener('hashchange', syncTab);
-    return () => window.removeEventListener('hashchange', syncTab);
-  }, []);
 async function startRazorpayCheckout(orderId: string) {
   setBusy(true);
   setMessage('Preparing secure payment...');
@@ -319,7 +305,7 @@ async function startRazorpayCheckout(orderId: string) {
             <button
               key={t}
               className={`btn ${tab === t ? '' : 'secondary'}`}
-              onClick={() => setTab(t)}
+              onClick={() => router.push('/dashboard/' + t)}
               style={{ textTransform: 'capitalize' }}
             >
               {t}
