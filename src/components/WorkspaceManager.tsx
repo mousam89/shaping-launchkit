@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { inrFromPaise } from '@/lib/utils';
 
 
@@ -51,7 +50,6 @@ type Order = {
 
 type Tab = 'products' | 'customers' | 'orders';
 export default function WorkspaceManager({ initialTab = 'products' }: { initialTab?: Tab }) {
-  const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -299,19 +297,20 @@ async function startRazorpayCheckout(orderId: string) {
           <div className="eyebrow">BUSINESS OPERATIONS</div>
           <h2 style={{ fontSize: 25 }}>Manage your workspace</h2>
         </div>
+      </div>
 
-        <div className="actions" style={{ margin: 0 }}>
-          {(['products', 'customers', 'orders'] as Tab[]).map(t => (
-            <button
-              key={t}
-              className={`btn ${tab === t ? '' : 'secondary'}`}
-              onClick={() => router.push('/dashboard/' + t)}
-              style={{ textTransform: 'capitalize' }}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
+      <div className="actions" style={{ marginBottom: 20 }}>
+        {(['products', 'customers', 'orders'] as Tab[]).map(t => (
+          <button
+            key={t}
+            type="button"
+            className={`btn ${tab === t ? '' : 'secondary'}`}
+            onClick={() => setTab(t)}
+            style={{ textTransform: 'capitalize' }}
+          >
+            {t}
+          </button>
+        ))}
       </div>
 
       {tab === 'products' && (

@@ -2,12 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LayoutDashboard,
-  Package,
-  Users,
-  ShoppingCart,
-} from "lucide-react";
+import { LayoutDashboard, BriefcaseBusiness } from "lucide-react";
 import Brand from "@/components/Brand";
 
 const navigation = [
@@ -17,19 +12,9 @@ const navigation = [
     icon: LayoutDashboard,
   },
   {
-    label: "Products",
-    href: "/dashboard/products",
-    icon: Package,
-  },
-  {
-    label: "Customers",
-    href: "/dashboard/customers",
-    icon: Users,
-  },
-  {
-    label: "Orders",
-    href: "/dashboard/orders",
-    icon: ShoppingCart,
+    label: "Business Workspace",
+    href: "/dashboard/workspace",
+    icon: BriefcaseBusiness,
   },
 ];
 
