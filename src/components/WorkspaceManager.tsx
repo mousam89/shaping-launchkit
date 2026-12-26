@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { inrFromPaise } from '@/lib/utils';
+import { createClient as createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 
 type RazorpayResponse = {
@@ -33,6 +34,7 @@ type Product = {
   stock_quantity: number;
   description: string | null;
   category: string | null;
+  image_path: string | null;
 };
 
 type Customer = {
@@ -62,6 +64,7 @@ export default function WorkspaceManager({ initialTab = 'products' }: { initialT
   const [description, setDescription] = useState('');
   const [sku, setSku] = useState('');
   const [category, setCategory] = useState('');
+  const [addImageFile, setAddImageFile] = useState<File | null>(null);
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
 
@@ -76,6 +79,7 @@ export default function WorkspaceManager({ initialTab = 'products' }: { initialT
   const [editDescription, setEditDescription] = useState('');
   const [editSku, setEditSku] = useState('');
   const [editCategory, setEditCategory] = useState('');
+  const [editImageFile, setEditImageFile] = useState<File | null>(null);
 
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -183,6 +187,46 @@ async function startRazorpayCheckout(orderId: string) {
     setBusy(false);
   }
 }
+  async function uploadProductImage(file: File): Promise<string> {
+    const types: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp'
+    };
+
+    const extension = types[file.type];
+    if (!extension) throw new Error('Choose JPG, PNG, or WebP.');
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error('Image must be 5 MB or smaller.');
+    }
+
+    const supabase = createSupabaseBrowserClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) throw new Error('Please sign in again.');
+
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('business_id')
+      .eq('id', user.id)
+      .single();
+
+    if (profileError || !profile?.business_id) {
+      throw new Error('Workspace not found.');
+    }
+
+    const path = `${profile.business_id}/${crypto.randomUUID()}.${extension}`;
+    const { error } = await supabase.storage
+      .from('product-images')
+      .upload(path, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type
+      });
+
+    if (error) throw new Error(error.message);
+    return path;
+  }
+
   async function send(path: string, body: unknown) {
     setBusy(true);
     setMessage('');
@@ -218,6 +262,15 @@ async function startRazorpayCheckout(orderId: string) {
     });
   }
 
+  function productImageUrl(path: string | null) {
+    if (!path) return null;
+
+    return createSupabaseBrowserClient()
+      .storage
+      .from('product-images')
+      .getPublicUrl(path).data.publicUrl;
+  }
+
   function startEditing(p: Product) {
     setEditingProduct(p);
     setEditName(p.name);
@@ -226,6 +279,7 @@ async function startRazorpayCheckout(orderId: string) {
     setEditDescription(p.description ?? '');
     setEditSku(p.sku ?? '');
     setEditCategory(p.category ?? '');
+    setEditImageFile(null);
     setMessage('');
   }
 
@@ -242,6 +296,10 @@ async function startRazorpayCheckout(orderId: string) {
     setMessage('');
 
     try {
+      const imagePath = editImageFile
+        ? await uploadProductImage(editImageFile)
+        : undefined;
+
       const res = await fetch('/api/products', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -252,7 +310,8 @@ async function startRazorpayCheckout(orderId: string) {
           stock_quantity: Number(editStock),
           description: editDescription,
           sku: editSku || null,
-          category: editCategory || null
+          category: editCategory || null,
+          image_path: imagePath
         })
       });
 
@@ -260,6 +319,7 @@ async function startRazorpayCheckout(orderId: string) {
       if (!res.ok) throw new Error(data.error ?? 'Update failed');
 
       setEditingProduct(null);
+      setEditImageFile(null);
       setMessage('Product updated successfully.');
       await load();
     } catch (e) {
@@ -326,20 +386,30 @@ async function startRazorpayCheckout(orderId: string) {
 
           <form onSubmit={async e => {
             e.preventDefault();
-            if (await send('/api/products', {
-              name,
-              price_paise: Math.round(Number(price) * 100),
-              stock_quantity: Number(stock),
-              description,
-              sku: sku || null,
-              category: category || null
-            })) {
-              setName('');
-              setPrice('');
-              setStock('0');
-              setDescription('');
-              setSku('');
-              setCategory('');
+            try {
+              const imagePath = addImageFile
+                ? await uploadProductImage(addImageFile)
+                : null;
+
+              if (await send('/api/products', {
+                name,
+                price_paise: Math.round(Number(price) * 100),
+                stock_quantity: Number(stock),
+                description,
+                sku: sku || null,
+                category: category || null,
+                image_path: imagePath
+              })) {
+                setName('');
+                setPrice('');
+                setStock('0');
+                setDescription('');
+                setSku('');
+                setCategory('');
+                setAddImageFile(null);
+              }
+            } catch (error) {
+              setMessage(error instanceof Error ? error.message : 'Image upload failed.');
             }
           }}>
             <div className="field">
@@ -392,6 +462,16 @@ async function startRazorpayCheckout(orderId: string) {
 </div>
 
 
+            <div className="field">
+              <label>Product image (optional, JPG/PNG/WebP, max 5 MB)</label>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={e => setAddImageFile(e.target.files?.[0] ?? null)}
+              />
+              {addImageFile && <p>{addImageFile.name}</p>}
+            </div>
+
             <button className="btn" disabled={busy}>Add product</button>
           </form>
 
@@ -443,6 +523,16 @@ async function startRazorpayCheckout(orderId: string) {
                   onChange={e => setEditSku(e.target.value)} />
               </div>
 
+              <div className="field">
+                <label>Change product image (optional, JPG/PNG/WebP, max 5 MB)</label>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={e => setEditImageFile(e.target.files?.[0] ?? null)}
+                />
+                {editImageFile && <p>{editImageFile.name}</p>}
+              </div>
+
               <div className="actions">
                 <button type="button" className="btn"
                   disabled={busy} onClick={saveProduct}>
@@ -462,6 +552,7 @@ async function startRazorpayCheckout(orderId: string) {
             <table>
               <thead>
                 <tr>
+                  <th>IMAGE</th>
                   <th>PRODUCT</th>
                   <th>CATEGORY</th>
                   <th>SKU</th>
@@ -474,6 +565,24 @@ async function startRazorpayCheckout(orderId: string) {
               <tbody>
                 {products.map(p => (
                   <tr key={p.id}>
+                    <td>
+                      {p.image_path ? (
+                        <img
+                          src={productImageUrl(p.image_path) ?? ''}
+                          alt={p.name}
+                          width={48}
+                          height={48}
+                          style={{
+                            width: 48,
+                            height: 48,
+                            objectFit: 'cover',
+                            borderRadius: 8
+                          }}
+                        />
+                      ) : (
+                        <span style={{ color: '#888' }}>No image</span>
+                      )}
+                    </td>
                     <td>{p.name}</td>
                     <td>{p.category || '—'}</td>
                     <td>{p.sku || '—'}</td>

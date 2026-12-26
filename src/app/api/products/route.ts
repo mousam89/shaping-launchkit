@@ -26,6 +26,13 @@ function validStock(value: unknown) {
   return Number.isSafeInteger(value) && Number(value) >= 0;
 }
 
+function validImagePath(value: unknown, businessId: string) {
+  return typeof value === 'string' &&
+    value.startsWith(`${businessId}/`) &&
+    value.split('/').length === 2 &&
+    !value.includes('..');
+}
+
 export async function GET() {
   const workspace = await getWorkspace();
   if ('error' in workspace) return workspace.error;
@@ -60,6 +67,11 @@ export async function POST(request: Request) {
     return jsonError('Stock must be a non-negative whole number.');
   }
 
+  if (body.image_path != null &&
+      !validImagePath(body.image_path, workspace.businessId)) {
+    return jsonError('Invalid product image path.');
+  }
+
   const { data, error } = await workspace.db
     .from('products')
     .insert({
@@ -69,7 +81,8 @@ export async function POST(request: Request) {
       price_paise: price,
       sku: typeof body.sku === 'string' ? body.sku : null,
       category: typeof body.category === 'string' ? body.category : null,
-      stock_quantity: stock
+      stock_quantity: stock,
+      image_path: body.image_path ?? null
     })
     .select()
     .single();
@@ -106,6 +119,14 @@ export async function PUT(request: Request) {
       return jsonError('Stock must be a non-negative whole number.');
     }
     updates.stock_quantity = body.stock_quantity;
+  }
+
+  if (body.image_path !== undefined) {
+    if (body.image_path !== null &&
+        !validImagePath(body.image_path, workspace.businessId)) {
+      return jsonError('Invalid product image path.');
+    }
+    updates.image_path = body.image_path;
   }
 
   const { data, error } = await workspace.db
