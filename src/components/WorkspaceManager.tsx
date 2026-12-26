@@ -58,6 +58,8 @@ export default function WorkspaceManager({ initialTab = 'products' }: { initialT
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('0');
+  const [description, setDescription] = useState('');
+  const [sku, setSku] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
 
@@ -322,10 +324,15 @@ async function startRazorpayCheckout(orderId: string) {
             if (await send('/api/products', {
               name,
               price_paise: Math.round(Number(price) * 100),
-            stock_quantity: Number(stock)
+              stock_quantity: Number(stock),
+              description,
+              sku: sku || null
             })) {
               setName('');
               setPrice('');
+              setStock('0');
+              setDescription('');
+              setSku('');
             }
           }}>
             <div className="field">
@@ -342,6 +349,24 @@ async function startRazorpayCheckout(orderId: string) {
                 onChange={e => setPrice(e.target.value)}
                 placeholder="299.00" />
             </div>
+<div className="field">
+  <label>SKU (optional)</label>
+  <input
+    value={sku}
+    onChange={e => setSku(e.target.value)}
+    placeholder="Example: CANDLE-001"
+  />
+</div>
+
+<div className="field">
+  <label>Description (optional)</label>
+  <textarea
+    value={description}
+    onChange={e => setDescription(e.target.value)}
+    placeholder="Describe your product"
+  />
+</div>
+
 <div className="field">
   <label>Stock quantity</label>
   <input required type="number" min="0" step="1"
@@ -413,7 +438,9 @@ async function startRazorpayCheckout(orderId: string) {
               <thead>
                 <tr>
                   <th>PRODUCT</th>
+                  <th>SKU</th>
                   <th>PRICE</th>
+                  <th>STOCK</th>
                   <th>ACTIONS</th>
                 </tr>
               </thead>
@@ -422,8 +449,16 @@ async function startRazorpayCheckout(orderId: string) {
                 {products.map(p => (
                   <tr key={p.id}>
                     <td>{p.name}</td>
+                    <td>{p.sku || '—'}</td>
                     <td>{inrFromPaise(p.price_paise)}</td>
-                    <td>{p.stock_quantity ?? 0} units</td>
+                    <td>
+                      <span style={{
+                        color: p.stock_quantity <= 5 ? '#f59e0b' : 'inherit',
+                        fontWeight: p.stock_quantity <= 5 ? 600 : 400
+                      }}>
+                        {p.stock_quantity ?? 0} units
+                      </span>
+                    </td>
                      <td>
                       <div className="actions">
                         <button className="btn secondary"
