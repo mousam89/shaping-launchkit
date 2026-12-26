@@ -49,6 +49,7 @@ type Order = {
   status: string;
   total_paise: number;
   created_at: string;
+  customer_id?: string | null;
 };
 
 type Tab = 'products' | 'customers' | 'orders';
@@ -57,6 +58,8 @@ export default function WorkspaceManager({ initialTab = 'products' }: { initialT
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [orderSearch, setOrderSearch] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState('all');
 
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
@@ -738,46 +741,105 @@ if (result && result.data?.id) {
             <button className="btn" disabled={busy}>Create order</button>
           </form>
 
-          <div className="tablewrap" style={{ marginTop: 20 }}>
+          <div className="field" style={{ marginTop: 20 }}>
+            <label>Search orders</label>
+            <input
+              type="text"
+              placeholder="Search by order ID..."
+              value={orderSearch}
+              onChange={e => setOrderSearch(e.target.value)}
+            />
+          </div>
+
+          <div className="field">
+            <label>Filter by status</label>
+            <select
+              value={orderStatusFilter}
+              onChange={e => setOrderStatusFilter(e.target.value)}
+            >
+              <option value="all">All orders</option>
+              <option value="pending">Pending</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="fulfilled">Fulfilled</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+
+          <p className="muted">
+            Showing {orders.filter(o => {
+              const matchesSearch = o.id.toLowerCase().includes(orderSearch.trim().toLowerCase());
+              const matchesStatus = orderStatusFilter === 'all' || o.status === orderStatusFilter;
+              return matchesSearch && matchesStatus;
+            }).length} of {orders.length} orders
+          </p>
+
+          <div className="tablewrap" style={{ marginTop: 12 }}>
             <table>
               <thead>
                 <tr>
-                  <th>ORDER</th><th>STATUS</th><th>TOTAL</th><th>DATE</th>
+                  <th>ORDER</th>
+                  <th>CUSTOMER</th>
+                  <th>STATUS</th>
+                  <th>TOTAL</th>
+                  <th>DATE</th>
+                  <th>ACTIONS</th>
                 </tr>
               </thead>
               <tbody>
-                {orders.map(o => (
-                  <tr key={o.id}>
-  <td>{o.id.slice(0, 8)}</td>
-  <td>{o.status}</td>
-  <td>{inrFromPaise(o.total_paise)}</td>
-  <td>{new Date(o.created_at).toLocaleDateString('en-IN')}</td>
-  <td>
-    {o.status === 'pending' && (
-      <>
-        <button className="btn" disabled={busy}
-          onClick={() => changeOrderStatus(o.id, 'confirm')}>Confirm</button>
-        {' '}
-        <button className="btn" disabled={busy}
-          onClick={() => changeOrderStatus(o.id, 'cancel')}>Cancel</button>
-      </>
-    )}
-    {o.status === 'confirmed' && (
-      <>
-        <button className="btn" disabled={busy}
-          onClick={() => changeOrderStatus(o.id, 'fulfil')}>Fulfil</button>
-        {' '}
-        <button className="btn" disabled={busy}
-          onClick={() => changeOrderStatus(o.id, 'cancel')}>Cancel</button>
-      </>
-    )}
-  </td>
-</tr>
-                ))}
+                {orders
+                  .filter(o => {
+                    const matchesSearch = o.id.toLowerCase().includes(orderSearch.trim().toLowerCase());
+                    const matchesStatus = orderStatusFilter === 'all' || o.status === orderStatusFilter;
+                    return matchesSearch && matchesStatus;
+                  })
+                  .map(o => {
+                    const customer = customers.find(c => c.id === o.customer_id);
+                    return (
+                      <tr key={o.id}>
+                        <td>{o.id.slice(0, 8)}</td>
+                        <td>{customer?.name ?? 'Walk-in customer'}</td>
+                        <td>
+                          <span className="muted">
+                            {o.status.charAt(0).toUpperCase() + o.status.slice(1)}
+                          </span>
+                        </td>
+                        <td>{inrFromPaise(o.total_paise)}</td>
+                        <td>{new Date(o.created_at).toLocaleDateString('en-IN')}</td>
+                        <td>
+                          {o.status === 'pending' && (
+                            <>
+                              <button type="button" className="btn" disabled={busy}
+                                onClick={() => changeOrderStatus(o.id, 'confirm')}>Confirm</button>
+                              {' '}
+                              <button type="button" className="btn" disabled={busy}
+                                onClick={() => changeOrderStatus(o.id, 'cancel')}>Cancel</button>
+                            </>
+                          )}
+                          {o.status === 'confirmed' && (
+                            <>
+                              <button type="button" className="btn" disabled={busy}
+                                onClick={() => changeOrderStatus(o.id, 'fulfil')}>Fulfil</button>
+                              {' '}
+                              <button type="button" className="btn" disabled={busy}
+                                onClick={() => changeOrderStatus(o.id, 'cancel')}>Cancel</button>
+                            </>
+                          )}
+                          {['fulfilled', 'cancelled'].includes(o.status) && '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
               </tbody>
             </table>
             {orders.length === 0 && (
               <div className="empty">No orders yet.</div>
+            )}
+            {orders.length > 0 && !orders.some(o => {
+              const matchesSearch = o.id.toLowerCase().includes(orderSearch.trim().toLowerCase());
+              const matchesStatus = orderStatusFilter === 'all' || o.status === orderStatusFilter;
+              return matchesSearch && matchesStatus;
+            }) && (
+              <div className="empty">No matching orders found.</div>
             )}
           </div>
         </div>
