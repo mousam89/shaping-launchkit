@@ -1,5 +1,4 @@
-import Brand from "@/components/Brand";
-import Link from "next/link";
+import DashboardNav from "@/components/DashboardNav";
 
 export default function DashboardLayout({
   children,
@@ -8,16 +7,7 @@ export default function DashboardLayout({
 }) {
   return (
     <div className="workspace">
-      <aside className="side">
-        <Brand />
-        <small>BUSINESS WORKSPACE</small>
-        <nav>
-          <Link href="/dashboard">Overview</Link>
-          <Link href="/dashboard/products">Products</Link>
-          <Link href="/dashboard/customers">Customers</Link>
-          <Link href="/dashboard/orders">Orders</Link>
-        </nav>
-      </aside>
+      <DashboardNav />
       <main className="main">{children}</main>
     </div>
   );
