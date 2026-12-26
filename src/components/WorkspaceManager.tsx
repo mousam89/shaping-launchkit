@@ -44,12 +44,22 @@ type Customer = {
   phone: string | null;
 };
 
+type OrderItem = {
+  id: string;
+  product_name: string;
+  quantity: number;
+  unit_price_paise: number;
+  line_total_paise: number;
+};
+
 type Order = {
   id: string;
   status: string;
   total_paise: number;
   created_at: string;
   customer_id?: string | null;
+  order_items?: OrderItem[];
+  payment_status?: string;
 };
 
 type Tab = 'products' | 'customers' | 'orders';
@@ -60,6 +70,7 @@ export default function WorkspaceManager({ initialTab = 'products' }: { initialT
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
@@ -806,6 +817,11 @@ if (result && result.data?.id) {
                         <td>{inrFromPaise(o.total_paise)}</td>
                         <td>{new Date(o.created_at).toLocaleDateString('en-IN')}</td>
                         <td>
+                          <button type="button" className="btn"
+                            onClick={() => setSelectedOrderId(o.id)}>
+                            View details
+                          </button>
+                          {' '}
                           {o.status === 'pending' && (
                             <>
                               <button type="button" className="btn" disabled={busy}
@@ -831,6 +847,8 @@ if (result && result.data?.id) {
                   })}
               </tbody>
             </table>
+
+
             {orders.length === 0 && (
               <div className="empty">No orders yet.</div>
             )}
@@ -842,6 +860,135 @@ if (result && result.data?.id) {
               <div className="empty">No matching orders found.</div>
             )}
           </div>
+
+          {orders.filter(o => o.id === selectedOrderId).map(selectedOrder => {
+            const selectedCustomer = customers.find(
+              customer => customer.id === selectedOrder.customer_id
+            );
+
+            return (
+              <div
+                key={selectedOrder.id}
+                className="order-modal-backdrop"
+                onClick={() => setSelectedOrderId(null)}
+              >
+                <section
+                  className="order-modal"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="order-modal-title"
+                  onClick={event => event.stopPropagation()}
+                >
+                  <header className="order-modal-header">
+                    <div>
+                      <span className="order-modal-eyebrow">SHAPING / ORDERS</span>
+                      <h2 id="order-modal-title">Order details</h2>
+                      <p>{selectedOrder.id}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="order-modal-close"
+                      aria-label="Close order details"
+                      onClick={() => setSelectedOrderId(null)}
+                    >
+                      ✕
+                    </button>
+                  </header>
+
+                  <div className="order-modal-body">
+                    <div className="order-detail-summary">
+                      <div>
+                        <span className="order-detail-label">ORDER STATUS</span>
+                        <span className={`order-detail-status status-${selectedOrder.status}`}>
+                          {selectedOrder.status}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="order-detail-label">PAYMENT STATUS</span>
+                        <span className={`order-detail-status payment-${selectedOrder.payment_status ?? 'unknown'}`}>
+                          {(selectedOrder.payment_status ?? 'unknown').replaceAll('_', ' ')}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="order-detail-label">ORDER DATE</span>
+                        <strong>{new Date(selectedOrder.created_at).toLocaleString('en-IN')}</strong>
+                      </div>
+                    </div>
+
+                    <div className="order-detail-grid">
+                      <div className="order-detail-card">
+                        <span className="order-detail-label">CUSTOMER INFORMATION</span>
+                        <h3>{selectedCustomer?.name ?? 'Walk-in customer'}</h3>
+                        <p>{selectedCustomer?.phone ?? 'Phone not provided'}</p>
+                        <p>{selectedCustomer?.email ?? 'Email not provided'}</p>
+                      </div>
+
+                      <div className="order-detail-card">
+                        <span className="order-detail-label">ORDER INFORMATION</span>
+                        <h3>{selectedOrder.order_items?.length ?? 0} products</h3>
+                        <p>Order ID: {selectedOrder.id.slice(0, 8)}...</p>
+                        <p>Currency: Indian Rupee (INR)</p>
+                      </div>
+                    </div>
+
+                    <div className="order-detail-products">
+                      <div className="order-detail-section-heading">
+                        <div>
+                          <span className="order-detail-label">ORDER BREAKDOWN</span>
+                          <h3>Purchased products</h3>
+                        </div>
+                        <span>{selectedOrder.order_items?.length ?? 0} items</span>
+                      </div>
+
+                      <div className="order-detail-table-wrap">
+                        <table className="order-detail-table">
+                          <thead>
+                            <tr>
+                              <th>PRODUCT</th>
+                              <th>QUANTITY</th>
+                              <th>UNIT PRICE</th>
+                              <th>LINE TOTAL</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(selectedOrder.order_items ?? []).map(item => (
+                              <tr key={item.id}>
+                                <td>{item.product_name}</td>
+                                <td>{item.quantity}</td>
+                                <td>{inrFromPaise(item.unit_price_paise)}</td>
+                                <td>{inrFromPaise(item.line_total_paise)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+
+                        {(selectedOrder.order_items ?? []).length === 0 && (
+                          <p className="order-detail-no-items">No product details available.</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="order-detail-total">
+                      <span>GRAND TOTAL</span>
+                      <strong>{inrFromPaise(selectedOrder.total_paise)}</strong>
+                      <small>Including all items in this order</small>
+                    </div>
+                  </div>
+
+                  <footer className="order-modal-footer">
+                    <span>SHAPING · BUSINESS WORKSPACE</span>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => setSelectedOrderId(null)}
+                    >
+                      Close details
+                    </button>
+                  </footer>
+                </section>
+              </div>
+            );
+          })}
         </div>
       )}
 
