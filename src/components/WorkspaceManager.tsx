@@ -32,6 +32,7 @@ type Product = {
   price_paise: number;
   stock_quantity: number;
   description: string | null;
+  category: string | null;
 };
 
 type Customer = {
@@ -60,6 +61,7 @@ export default function WorkspaceManager({ initialTab = 'products' }: { initialT
   const [stock, setStock] = useState('0');
   const [description, setDescription] = useState('');
   const [sku, setSku] = useState('');
+  const [category, setCategory] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
 
@@ -73,6 +75,7 @@ export default function WorkspaceManager({ initialTab = 'products' }: { initialT
   const [editStock, setEditStock] = useState('0');
   const [editDescription, setEditDescription] = useState('');
   const [editSku, setEditSku] = useState('');
+  const [editCategory, setEditCategory] = useState('');
 
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -222,6 +225,7 @@ async function startRazorpayCheckout(orderId: string) {
     setEditStock(String(p.stock_quantity ?? 0));
     setEditDescription(p.description ?? '');
     setEditSku(p.sku ?? '');
+    setEditCategory(p.category ?? '');
     setMessage('');
   }
 
@@ -247,7 +251,8 @@ async function startRazorpayCheckout(orderId: string) {
           price_paise: Math.round(amount * 100),
           stock_quantity: Number(editStock),
           description: editDescription,
-          sku: editSku || null
+          sku: editSku || null,
+          category: editCategory || null
         })
       });
 
@@ -326,13 +331,15 @@ async function startRazorpayCheckout(orderId: string) {
               price_paise: Math.round(Number(price) * 100),
               stock_quantity: Number(stock),
               description,
-              sku: sku || null
+              sku: sku || null,
+              category: category || null
             })) {
               setName('');
               setPrice('');
               setStock('0');
               setDescription('');
               setSku('');
+              setCategory('');
             }
           }}>
             <div className="field">
@@ -349,6 +356,15 @@ async function startRazorpayCheckout(orderId: string) {
                 onChange={e => setPrice(e.target.value)}
                 placeholder="299.00" />
             </div>
+<div className="field">
+  <label>Category (optional)</label>
+  <input
+    value={category}
+    onChange={e => setCategory(e.target.value)}
+    placeholder="Example: Clothing, Food, Beauty"
+  />
+</div>
+
 <div className="field">
   <label>SKU (optional)</label>
   <input
@@ -413,6 +429,15 @@ async function startRazorpayCheckout(orderId: string) {
               </div>
 
               <div className="field">
+                <label>Category</label>
+                <input
+                  value={editCategory}
+                  onChange={e => setEditCategory(e.target.value)}
+                  placeholder="Example: Clothing, Food, Beauty"
+                />
+              </div>
+
+              <div className="field">
                 <label>SKU</label>
                 <input value={editSku}
                   onChange={e => setEditSku(e.target.value)} />
@@ -438,6 +463,7 @@ async function startRazorpayCheckout(orderId: string) {
               <thead>
                 <tr>
                   <th>PRODUCT</th>
+                  <th>CATEGORY</th>
                   <th>SKU</th>
                   <th>PRICE</th>
                   <th>STOCK</th>
@@ -449,6 +475,7 @@ async function startRazorpayCheckout(orderId: string) {
                 {products.map(p => (
                   <tr key={p.id}>
                     <td>{p.name}</td>
+                    <td>{p.category || '—'}</td>
                     <td>{p.sku || '—'}</td>
                     <td>{inrFromPaise(p.price_paise)}</td>
                     <td>

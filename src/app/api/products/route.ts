@@ -68,6 +68,7 @@ export async function POST(request: Request) {
       description: typeof body.description === 'string' ? body.description : null,
       price_paise: price,
       sku: typeof body.sku === 'string' ? body.sku : null,
+      category: typeof body.category === 'string' ? body.category : null,
       stock_quantity: stock
     })
     .select()
@@ -96,7 +97,8 @@ export async function PUT(request: Request) {
     name: body.name.trim(),
     price_paise: price,
     description: typeof body.description === 'string' ? body.description : null,
-    sku: typeof body.sku === 'string' ? body.sku : null
+    sku: typeof body.sku === 'string' ? body.sku : null,
+    category: typeof body.category === 'string' ? body.category : null
   };
 
   if (body.stock_quantity !== undefined) {
